@@ -1,0 +1,19 @@
+# One-click setup for Render.com (Blueprint). Deploys the Fubao Beauty app in the "fubao" folder.
+services:
+  - type: web
+    name: fubao-beauty
+    runtime: node
+    rootDir: fubao
+    buildCommand: npm install
+    startCommand: npm start
+    plan: starter          # a paid plan is needed so the data disk is kept
+    healthCheckPath: /api/public
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: OWNER_PASSWORD   # you will be asked to type this when you create the service
+        sync: false
+    disk:
+      name: fubao-data
+      mountPath: /var/data
+      sizeGB: 1
