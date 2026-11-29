@@ -109,7 +109,7 @@
   FB.badge = (status) => {
     const map = {
       pending: ['Awaiting approval', 'warn'], confirmed: ['Confirmed', 'ok'], completed: ['Completed', 'info'], cancelled: ['Cancelled', 'grey'], rejected: ['Declined', 'bad'], no_show: ['No-show', 'bad'],
-      pending_payment: ['Awaiting payment', 'warn'], paid: ['Paid', 'ok'], active: ['Active', 'ok'], awaiting_payment: ['Awaiting payment', 'warn'], expired: ['Expired', 'bad'], used_up: ['All used', 'grey'],
+      pending_payment: ['Awaiting payment', 'warn'], paid: ['Payment confirmed', 'ok'], payment_review: ['Payment under review', 'info'], active: ['Active', 'ok'], awaiting_payment: ['Awaiting payment', 'warn'], expired: ['Expired', 'bad'], used_up: ['All used', 'grey'],
       review: ['Receipt under review', 'info'], unpaid: ['Unpaid', 'warn'], rejected_pay: ['Rejected', 'bad'],
     };
     const [t, c] = map[status] || [status, '']; return `<span class="badge ${c}">${FB.esc(t)}</span>`;

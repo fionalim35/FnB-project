@@ -89,6 +89,9 @@ function nextOpenDate(minDays = 2) {
     const pay = (await ok(call('POST', '/api/payments', { kind: 'order', refId: order.id, amount: 135, image: PNG, note: 'Maybank' }, C))).payment;
     const rc = await fetch(base + pay.receipt + '?t=' + C); assert.strictEqual(rc.status, 200);
     const rc2 = await fetch(base + pay.receipt + '?t=' + reg2.token); assert.strictEqual(rc2.status, 404);
+    my = await ok(call('GET', '/api/my', null, C));
+    assert.strictEqual(my.orders[0].displayStatus, 'payment_review'); assert(my.entitlements[0].reviewing && my.entitlements[0].state === 'awaiting_payment');
+    await fail(call('POST', '/api/bookings', bookBody, C), 400, 'waiting for payment');
     await ok(call('POST', '/api/admin/payments/' + pay.id, { action: 'confirm' }, O));
     my = await ok(call('GET', '/api/my', null, C));
     assert.strictEqual(my.orders[0].status, 'paid'); assert.strictEqual(my.points, 1, 'RM135 => 1 point');

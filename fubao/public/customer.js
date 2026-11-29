@@ -191,7 +191,7 @@
     try {
       const image = await FB.resizeImage(f, 1400, 0.85);
       await FB.post('/api/payments', { kind: el.dataset.kind, refId: el.dataset.ref, amount, image, note: document.getElementById('paynote').value });
-      await loadMy(); FB.toast('Receipt uploaded. We will confirm shortly.', 'ok'); route();
+      await loadMy(); FB.toast('Receipt uploaded - payment is now under review.', 'ok'); route();
     } catch (e) { el.disabled = false; throw e; }
   };
   const payList = (ps) => ps.length ? `<div class="logbox" style="margin-top:8px">${ps.map((p) => `<div class="lg"><span>${FB.stamp(p.createdAt)}<br><a target="_blank" rel="noopener" href="${receiptLink(p.receipt)}" class="small">View receipt</a></span><span class="right"><b>${money(p.amount)}</b><br>${p.status === 'confirmed' ? '<span class="badge ok">Confirmed</span>' : p.status === 'rejected' ? `<span class="badge bad">Rejected</span>${p.reason ? `<div class="tiny muted">${esc(p.reason)}</div>` : ''}` : '<span class="badge warn">Checking</span>'}</span></div>`).join('')}</div>` : '';
@@ -199,28 +199,29 @@
     await loadMy();
     const o = S.my.orders.find((x) => x.id === id);
     if (!o) { $app.innerHTML = '<div class="empty">Order not found.<br><br><a class="btn" href="#/wallet">Back</a></div>'; return; }
+    if (o.displayStatus === 'payment_review') { const t = setInterval(async () => { try { await loadMy(); const n = S.my.orders.find((x) => x.id === id); if (n && n.displayStatus !== 'payment_review') { clearInterval(t); cleanup = null; FB.toast(n.status === 'paid' ? 'Payment confirmed!' : 'Payment update', 'ok'); route(); } } catch {} }, 15000); cleanup = () => clearInterval(t); }
     const needDeposit = o.depositRequired > 0 && o.confirmedPaid < o.depositRequired - 0.005;
     const due = Math.max(0, (needDeposit ? o.depositRequired : o.balance) - o.pendingPaid);
     $app.innerHTML = `<a href="#/wallet?tab=purchases" class="small">← My purchases</a>
-      <div class="row between" style="margin-top:8px"><h1>Order ${esc(o.no)}</h1>${FB.badge(o.status)}</div><p class="muted small">${FB.stamp(o.createdAt)}</p>
+      <div class="row between" style="margin-top:8px"><h1>Order ${esc(o.no)}</h1>${FB.badge(o.displayStatus)}</div><p class="muted small">${FB.stamp(o.createdAt)}</p>
       <div class="card stack" style="margin-top:10px">${o.lines.map((l) => `<div class="row between"><div>${esc(l.name)} <span class="muted">× ${l.qty}</span>${l.validityDays ? `<div class="tiny muted">Valid ${l.validityDays} days from purchase</div>` : ''}</div><b>${money(l.unitPrice * l.qty)}</b></div>`).join('')}
         <div class="sum" style="border:0;padding:0">${o.voucherDiscount ? `<div class="l"><span>Voucher ${esc(o.voucherCode)}</span><span>−${money(o.voucherDiscount)}</span></div>` : ''}${o.pointsDiscount ? `<div class="l"><span>Points used (${pts(o.pointsUsed)})</span><span>−${money(o.pointsDiscount)}</span></div>` : ''}<div class="l tot"><span>Total</span><span>${money(o.total)}</span></div><div class="l small muted"><span>Paid & confirmed</span><span>${money(o.confirmedPaid)}</span></div></div></div>
       ${o.status === 'paid' ? `<div class="note sec">✅ Payment confirmed.${o.pointsEarned ? ` You earned <b>${o.pointsEarned} point${o.pointsEarned > 1 ? 's' : ''}</b>.` : ''}</div><a class="btn block" style="margin-top:12px" href="#/book">📅 Book an appointment</a>`
         : o.status === 'cancelled' ? '<div class="note warn sec">This order was cancelled.</div>'
-        : `${o.usable ? '<div class="note sec">Deposit received - you can already book. Please settle the balance.</div>' : ''}${payForm('order', o.id, due, needDeposit ? `Pay deposit (${o.depositPercent}%)` : o.confirmedPaid ? 'Pay balance' : 'Make payment')}
+        : `${o.usable ? '<div class="note sec">Deposit received - you can already book. Please settle the balance.</div>' : ''}${due > 0.005 ? payForm('order', o.id, due, needDeposit ? `Pay deposit (${o.depositPercent}%)` : o.confirmedPaid ? 'Pay balance' : 'Make payment') : '<div class="note sec">⏳ <b>Payment under review.</b> We received your receipt and will confirm it shortly. Once confirmed, you can book your appointment right here.</div>'}
           ${o.confirmedPaid === 0 && o.pendingPaid === 0 ? '<button class="btn ghost block" style="margin-top:12px" data-act="cancelOrder" data-id="' + o.id + '">Cancel this order</button>' : ''}`}
       ${payList(o.payments)}`;
   }
   A.cancelOrder = async (el) => { if (!(await FB.confirm('Cancel this order?', 'Yes, cancel', true))) return; await FB.post(`/api/orders/${el.dataset.id}/cancel`); await loadMy(); FB.toast('Order cancelled'); go('#/wallet?tab=purchases'); };
 
   // ------------------------------------------------------------------ wallet
-  const GROUP_RANK = { active: 0, awaiting_payment: 1, expired: 2, used_up: 3, cancelled: 4 };
+  const GROUP_RANK = { active: 0, payment_review: 1, awaiting_payment: 1, expired: 2, used_up: 3, cancelled: 4 };
   function groups() {
     const map = new Map();
     for (const e of S.my.entitlements) { if (!map.has(e.unitId)) map.set(e.unitId, []); map.get(e.unitId).push(e); }
     return [...map.values()].map((items) => {
       const states = items.map((i) => i.state);
-      const state = states.includes('active') ? 'active' : states.includes('awaiting_payment') ? 'awaiting_payment' : states.every((s) => s === 'cancelled') ? 'cancelled' : states.includes('expired') ? 'expired' : 'used_up';
+      const state = states.includes('active') ? 'active' : states.includes('awaiting_payment') ? (items[0].reviewing ? 'payment_review' : 'awaiting_payment') : states.every((s) => s === 'cancelled') ? 'cancelled' : states.includes('expired') ? 'expired' : 'used_up';
       return { items, state, head: items[0] };
     }).sort((a, b) => GROUP_RANK[a.state] - GROUP_RANK[b.state] || b.head.createdAt - a.head.createdAt);
   }
@@ -231,7 +232,7 @@
       <div class="small" style="margin-top:8px">📅 ${validity}</div>
       <div class="items">${g.items.map((i) => `<div><div class="it"><div class="grow"><b>${esc(i.serviceName)}</b></div><div>${i.unlimited ? '<span class="badge ok">Unlimited</span>' : `<b>${i.remaining}</b> left`}</div><button class="btn sm ${i.bookable ? '' : 'ghost'}" ${i.bookable ? '' : 'disabled'} data-act="bookEnt" data-id="${i.id}">Book</button></div>
         ${i.unlimited ? `<div class="tiny muted">${i.used} used so far</div>` : `<div class="progress"><i style="width:${Math.round(i.used / i.total * 100)}%"></i></div><div class="tiny muted" style="margin-top:3px">${i.used} used of ${i.total}${i.reserved ? ` · ${i.reserved} booked, waiting` : ''}</div>`}</div>`).join('')}</div>
-      ${g.state === 'awaiting_payment' ? `<a class="btn sm block" style="margin-top:10px" href="#/order/${h.orderId}">Pay now / upload receipt</a>` : ''}</div>`;
+      ${g.state === 'awaiting_payment' ? `<a class="btn sm block" style="margin-top:10px" href="#/order/${h.orderId}">Pay now / upload receipt</a>` : ''}${g.state === 'payment_review' ? `<div class="note" style="margin-top:10px">⏳ We received your receipt and are checking it. You can book as soon as the payment is confirmed.</div>` : ''}</div>`;
   }
   async function pageWallet(_, q) {
     await loadMy();
@@ -244,7 +245,7 @@
       const card = (b) => `<div class="card bk" data-act="bk" data-id="${b.id}"><div class="row between"><div class="t">${esc(b.serviceName)}</div>${FB.badge(b.status)}</div><div class="muted">${FB.dateLong(b.date)} · ${FB.time(b.start)} - ${FB.time(b.end)}</div><div class="small muted">${b.mode === 'home' ? '🚗 Home service' : '🏠 At studio'} · ${esc(b.beauticianName)}</div></div>`;
       body = `<a class="btn block" href="#/book" style="margin-bottom:12px">📅 Book new appointment</a>` + (m.bookings.length ? `<div class="stack">${up.length ? '<h3>Upcoming</h3>' + up.map(card).join('') : ''}${past.length ? '<h3 style="margin-top:10px">Past</h3>' + past.map(card).join('') : ''}</div>` : '<div class="empty">No appointments yet.</div>');
     }
-    if (tab === 'purchases') body = m.orders.length ? `<div class="stack">${m.orders.map((o) => `<a class="card row" style="text-decoration:none;color:inherit" href="#/order/${o.id}"><div class="grow"><b>${esc(o.no)}</b><div class="small muted">${FB.stamp(o.createdAt)}</div><div class="small">${esc(o.lines.map((l) => l.name + (l.qty > 1 ? ' ×' + l.qty : '')).join(', '))}</div></div><div class="right"><b>${money(o.total)}</b><br>${FB.badge(o.status)}</div></a>`).join('')}</div>` : '<div class="empty">No purchase history yet.</div>';
+    if (tab === 'purchases') body = m.orders.length ? `<div class="stack">${m.orders.map((o) => `<a class="card row" style="text-decoration:none;color:inherit" href="#/order/${o.id}"><div class="grow"><b>${esc(o.no)}</b><div class="small muted">${FB.stamp(o.createdAt)}</div><div class="small">${esc(o.lines.map((l) => l.name + (l.qty > 1 ? ' ×' + l.qty : '')).join(', '))}</div></div><div class="right"><b>${money(o.total)}</b><br>${FB.badge(o.displayStatus)}</div></a>`).join('')}</div>` : '<div class="empty">No purchase history yet.</div>';
     $app.innerHTML = `<h1 style="margin-bottom:12px">My wallet</h1><div class="seg" style="margin-bottom:14px">${[['packages', 'My packages'], ['appointments', 'Appointments'], ['purchases', 'Purchases']].map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-act="wtab" data-v="${k}">${t}</button>`).join('')}</div>${body}`;
   }
   A.wtab = (el) => { S.wtab = el.dataset.v; pageWallet([], {}); };

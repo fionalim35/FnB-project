@@ -183,7 +183,8 @@ function entView(e) {
   else if (!e.unlimited && used >= e.total) state = 'used_up';
   const remaining = e.unlimited ? null : Math.max(0, e.total - used);
   const available = e.unlimited ? null : Math.max(0, e.total - used - reserved);
-  return { ...e, used, reserved, remaining, available, state, orderNo: order ? order.no : '', daysLeft: e.expiryDate ? diffDays(today, e.expiryDate) : null, bookable: state === 'active' && (e.unlimited || available > 0) };
+  const reviewing = state === 'awaiting_payment' && !!order && pendingPaid(order) > 0;
+  return { ...e, reviewing, used, reserved, remaining, available, state, orderNo: order ? order.no : '', daysLeft: e.expiryDate ? diffDays(today, e.expiryDate) : null, bookable: state === 'active' && (e.unlimited || available > 0) };
 }
 
 // ------------------------------------------------------------------ availability
@@ -324,7 +325,7 @@ function completeBooking(b, byName) {
 function paymentView(p) { return { id: p.id, kind: p.kind, refId: p.refId, amount: p.amount, status: p.status, method: p.method, note: p.note, receipt: p.file ? '/api/receipt/' + p.file : null, createdAt: p.createdAt, reason: p.reason || '' }; }
 function orderView(o) {
   const paid = confirmedPaid(o), pending = pendingPaid(o);
-  return { ...o, confirmedPaid: paid, pendingPaid: pending, balance: round2(Math.max(0, o.total - paid)), usable: orderUsable(o), payments: d().payments.filter((p) => p.kind === 'order' && p.refId === o.id).map(paymentView) };
+  return { ...o, displayStatus: o.status === 'pending_payment' && pending > 0 ? 'payment_review' : o.status, confirmedPaid: paid, pendingPaid: pending, balance: round2(Math.max(0, o.total - paid)), usable: orderUsable(o), payments: d().payments.filter((p) => p.kind === 'order' && p.refId === o.id).map(paymentView) };
 }
 function bookingView(b) {
   const s = d();
