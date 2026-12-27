@@ -35,13 +35,13 @@
     const page = parts[0] || 'home';
     if (!S.pub) { try { await loadPub(); } catch (e) { $app.innerHTML = `<div class="empty">${esc(e.message)}<br><br><button class="btn" onclick="location.reload()">Try again</button></div>`; return; } }
     if (token() && !S.my) { try { await loadMy(); } catch {} }
-    const needs = ['wallet', 'book', 'rewards', 'game', 'profile', 'cart', 'order'];
+    const needs = ['wallet', 'book', 'rewards', 'profile', 'cart', 'order'];
     if (needs.includes(page) && needLogin()) return;
     if (page === 'login' && S.my) return go('#/home');
-    chrome(page === 'item' ? 'shop' : page === 'cart' || page === 'order' || page === 'game' ? (page === 'game' ? 'rewards' : 'wallet') : page);
+    chrome(page === 'item' ? 'shop' : page === 'cart' || page === 'order' ? 'wallet' : page);
     window.scrollTo(0, 0);
     try {
-      const fn = { home: pageHome, shop: pageShop, item: pageItem, cart: pageCart, order: pageOrder, wallet: pageWallet, book: pageBook, rewards: pageRewards, game: pageGame, profile: pageProfile, login: pageLogin }[page] || pageHome;
+      const fn = { home: pageHome, shop: pageShop, item: pageItem, cart: pageCart, order: pageOrder, wallet: pageWallet, book: pageBook, rewards: pageRewards, profile: pageProfile, login: pageLogin }[page] || pageHome;
       await fn(parts.slice(1), q);
     } catch (e) { $app.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
     FB.tick();
@@ -351,41 +351,11 @@
     $app.innerHTML = `<h1 style="margin-bottom:12px">Rewards</h1>
       <div class="pbig"><span>Your points</span><b>${pts(m.points)}</b><span>= ${money(m.points * st.pointValueRM)} off your next purchase</span></div>
       <p class="small muted" style="margin:8px 4px">Spend ${money(st.pointsEarnPerRM)} = 1 point · 1 point = ${money(st.pointValueRM)}. Points from purchases are added after we confirm your payment. Use points at checkout.</p>
-      <a class="card row sec" style="text-decoration:none;color:inherit" href="#/game"><div style="font-size:38px">🎮</div><div class="grow"><h3>Daily lucky game</h3><div class="small muted">Play once a day and earn ${st.gamePoints} point</div></div>${m.game.playedToday ? '<span class="badge grey">Played today</span>' : '<span class="badge ok">Play now</span>'}</a>
       <div class="sec"><h2 style="margin-bottom:10px">My vouchers</h2>${vs.length ? `<div class="stack">${vs.map((v) => `<div class="vc ${v.usable ? '' : 'off'}"><div class="vv">${v.type === 'percent' ? v.value + '%' : money(v.value)}<div style="font-family:sans-serif;font-size:10px;letter-spacing:1px;color:var(--gold)">OFF</div></div><div class="grow"><b>${esc(v.title)}</b><div class="small muted">${esc(v.description)}</div><div class="tiny muted">${v.minSpend ? 'Min spend ' + money(v.minSpend) + ' · ' : ''}${v.appliesTo === 'package' ? 'Packages only · ' : v.appliesTo === 'service' ? 'Single services only · ' : ''}${v.endDate ? 'Until ' + FB.date(v.endDate) : 'No expiry'}</div><div style="margin-top:6px"><span class="code">${esc(v.code)}</span> ${v.usable ? `<button class="link small" data-act="copy" data-v="${esc(v.code)}">Copy</button>` : `<span class="badge grey">${esc(v.reason)}</span>`}</div></div></div>`).join('')}</div><p class="small muted" style="margin-top:8px">Choose a voucher at checkout.</p>` : '<div class="card empty">No vouchers right now. Watch this space!</div>'}</div>
       <div class="sec card"><h3>Member benefits</h3><div class="small" style="margin-top:6px;line-height:1.7">${m.isMember ? '<span class="badge ok">You are a member ✓</span><br>' : 'Purchase any package to join our membership.<br>'}• Collect points and exchange for services or products<br>• Referral: gain RM30 cash voucher for each friend you introduce<br>• Birthday month: free lash extension, lash keratin or facial massage<br>• VIP: first to know about promotions & events<br>• Lifetime membership, no renewal</div><p class="tiny muted" style="margin-top:6px">Ask our team to claim referral and birthday rewards.</p></div>
       <div class="sec"><h2 style="margin-bottom:10px">Points history</h2>${m.ledger.length ? `<div class="logbox">${m.ledger.map((l) => `<div class="lg"><span>${esc(l.note)}<div class="tiny muted">${FB.date(l.date)}</div></span><span class="${l.delta >= 0 ? 'plus' : 'minus'}">${l.delta >= 0 ? '+' : ''}${pts(l.delta)}</span></div>`).join('')}</div>` : '<div class="card empty">No points activity yet.</div>'}</div>`;
   }
   A.copy = async (el) => { try { await navigator.clipboard.writeText(el.dataset.v); FB.toast('Code copied', 'ok'); } catch { FB.toast('Code: ' + el.dataset.v); } };
-
-  // ------------------------------------------------------------------ mini game
-  async function pageGame() {
-    await loadMy();
-    const g = S.my.game;
-    if (g.playedToday) {
-      const my = Date.now() + 8 * 3600e3, next = Math.ceil((my + 1) / 864e5) * 864e5;
-      $app.innerHTML = `<a href="#/rewards" class="small">← Rewards</a><div class="card center" style="margin-top:10px;padding:30px 16px"><div style="font-size:56px">🌙</div><h2>See you tomorrow!</h2><p class="muted">You have already played today and earned your ${g.points} point.</p><p class="small muted">Next game in</p>${FB.cdHtml(next - my)}</div>`;
-      return;
-    }
-    $app.innerHTML = `<a href="#/rewards" class="small">← Rewards</a><h1 style="margin:8px 0">Sparkle catch</h1><p class="muted">Tap as many sparkles as you can in 10 seconds. Everyone earns <b>${g.points} point</b>, once per day.</p>
-      <div class="row between" style="margin:10px 2px"><b>Score: <span id="sc">0</span></b><b>⏱ <span id="tm">10</span>s</b></div><div class="arena" id="arena"><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><button class="btn gold" id="go" style="font-size:18px;padding:14px 30px">Start</button></div></div><div id="res"></div>`;
-    document.getElementById('go').onclick = () => {
-      const arena = document.getElementById('arena'); arena.innerHTML = '';
-      let score = 0, t = 10; const sc = document.getElementById('sc'), tm = document.getElementById('tm');
-      const em = ['✨', '💎', '🌸', '💖', '⭐', '🦋'];
-      const spawn = () => { const b = document.createElement('button'); b.className = 'spark'; b.textContent = em[Math.floor(Math.random() * em.length)]; b.style.left = 4 + Math.random() * 78 + '%'; b.style.top = 4 + Math.random() * 78 + '%'; b.onclick = () => { score++; sc.textContent = score; b.remove(); }; arena.appendChild(b); setTimeout(() => b.remove(), 1200); };
-      const sp = setInterval(spawn, 520), tk = setInterval(async () => {
-        t--; tm.textContent = t;
-        if (t > 0) return;
-        clearInterval(sp); clearInterval(tk); arena.innerHTML = '';
-        const res = document.getElementById('res');
-        try { const r = await FB.post('/api/game/play', { score }); await loadMy(); chrome('rewards'); res.innerHTML = `<div class="card center sec"><div style="font-size:50px">🎉</div><h2>You caught ${score}!</h2><p>You earned <b>+${r.earned} point</b>. Balance: <b>${pts(r.points)}</b></p><a class="btn" href="#/rewards">Back to rewards</a></div>`; }
-        catch (e) { res.innerHTML = `<div class="card center sec">${esc(e.message)}</div>`; }
-      }, 1000);
-      cleanup = () => { clearInterval(sp); clearInterval(tk); };
-      spawn();
-    };
-  }
 
   // ------------------------------------------------------------------ profile
   async function pageProfile() {

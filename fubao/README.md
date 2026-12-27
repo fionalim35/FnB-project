@@ -21,7 +21,7 @@ flash promotions with countdown, vouchers (all / specific customers), beautician
 special hours, days off), bookings (approve / assign / reschedule / complete), customers (balances, manual sale, points),
 receipts to verify, settings (home fee RM30, areas, deposit %, bank details, points rules).
 Customer app: browse, cart + voucher + points, bank-in receipt upload, wallet (used / left / validity), booking with calendar,
-home-service address, rewards (points, vouchers), daily mini-game (+0.01 point), purchase history.
+home-service address, rewards (points, vouchers), purchase history.
 Beautician: sees own appointments and marks them completed.
 
 ## Email & password reset
@@ -37,7 +37,7 @@ Set the customer's birthday and "Referred by" in the same profile; the list has 
 * Validity starts on the **purchase date**; sessions can be booked once payment is confirmed (or the deposit, if a deposit % is set).
 * A session is deducted **only when the treatment is marked completed**.
 * Bookings need owner approval; the system blocks overlapping times using session length + gap (+ travel time for home visits).
-* Points: RM100 spent = 1 point (after payment confirmed); 1 point = RM1 off. Mini-game: 0.01 point, once per day (Malaysia time).
+* Points: RM100 spent = 1 point (after payment confirmed); 1 point = RM1 off.
 * Home service adds RM30 per visit (paid by bank-in + receipt upload).
 * All times are Malaysia time (UTC+8).
 

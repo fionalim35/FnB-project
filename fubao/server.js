@@ -81,7 +81,7 @@ const mutates = (fn) => async (ctx) => { const r = await fn(ctx); S.save(); retu
 route('GET', '/api/public', null, () => {
   const st = d().settings, cat = L.catalog();
   return {
-    studio: { name: st.studioName, phone: st.phone, whatsapp: st.whatsapp, address: st.address, studioEnabled: st.studioEnabled, homeEnabled: st.homeEnabled, homeFee: st.homeFee, homeAreas: st.homeAreas, hours: st.studioWeekly, cancelHours: st.cancelHours, pointsEarnPerRM: st.pointsEarnPerRM, pointValueRM: st.pointValueRM, gamePoints: st.gamePoints, depositPercent: st.depositPercent, maxAdvanceDays: st.maxAdvanceDays },
+    studio: { name: st.studioName, phone: st.phone, whatsapp: st.whatsapp, address: st.address, studioEnabled: st.studioEnabled, homeEnabled: st.homeEnabled, homeFee: st.homeFee, homeAreas: st.homeAreas, hours: st.studioWeekly, cancelHours: st.cancelHours, pointsEarnPerRM: st.pointsEarnPerRM, pointValueRM: st.pointValueRM, depositPercent: st.depositPercent, maxAdvanceDays: st.maxAdvanceDays },
     ...cat,
     staff: d().users.filter((u) => u.role === 'beautician' && u.active !== false).map((u) => ({ id: u.id, name: u.name, skills: u.skills || [] })),
     categories: [...new Set(cat.services.map((s) => s.category).filter(Boolean))],
@@ -193,7 +193,6 @@ route('GET', '/api/my', CUST, ({ user }) => {
     bookings: s.bookings.filter((b) => b.customerId === me).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start)).map(L.bookingView),
     vouchers: L.entitledVouchers(user),
     ledger: s.points.filter((p) => p.customerId === me).sort((a, b) => b.at - a.at).slice(0, 60),
-    game: { playedToday: s.games.some((g) => g.customerId === me && g.date === today), points: s.settings.gamePoints, totalPlays: s.games.filter((g) => g.customerId === me).length },
     bank: s.settings.bank,
     rewards: (user.rewards || []).slice().reverse(),
     isMember: s.orders.some((o) => o.customerId === me && o.status !== 'cancelled' && o.lines.some((l) => l.type === 'package')),
@@ -252,13 +251,6 @@ route('POST', '/api/bookings/:id/cancel', CUST, mutates(({ user, params }) => {
   b.status = 'cancelled'; b.log.push({ at: Date.now(), by: user.name, text: 'Cancelled by customer' });
   emailOwner('Booking cancelled by customer ' + b.no, `${user.name} cancelled:\n${bkLine(b)}`);
   return { ok: true };
-}));
-route('POST', '/api/game/play', CUST, mutates(({ user }) => {
-  const s = d(), today = nowMY().date;
-  if (s.games.some((g) => g.customerId === user.id && g.date === today)) throw new HttpError(409, 'You have already played today. Come back tomorrow!');
-  s.games.push({ customerId: user.id, date: today, at: Date.now() });
-  L.addPoints(user.id, s.settings.gamePoints, 'game', 'Daily mini-game');
-  return { earned: s.settings.gamePoints, points: L.pointsBalance(user.id) };
 }));
 
 // receipts (authorised by owner or by the customer who uploaded)
@@ -698,7 +690,7 @@ route('PUT', '/api/admin/settings', OWNER, mutates(({ body }) => {
     slotStepMin: [15, 30, 60].includes(Number(b.slotStepMin)) ? Number(b.slotStepMin) : 30, minLeadHours: int(b.minLeadHours, 0, 168, 'Minimum notice (hours)'),
     maxAdvanceDays: int(b.maxAdvanceDays, 1, 365, 'Booking window (days)'), cancelHours: int(b.cancelHours, 0, 168, 'Cancellation notice (hours)'),
     depositPercent: int(b.depositPercent, 0, 100, 'Deposit %'), pointsEarnPerRM: int(b.pointsEarnPerRM, 1, 100000, 'Spend per point'), pointValueRM: money(b.pointValueRM, 'Point value'),
-    gamePoints: round2(Math.max(0, num(b.gamePoints, 0.01))), emailEnabled: bool(b.emailEnabled, false), bank: { bankName: str(bank.bankName, 80), accountNo: str(bank.accountNo, 40), accountName: str(bank.accountName, 80), instructions: str(bank.instructions, 500) },
+    emailEnabled: bool(b.emailEnabled, false), bank: { bankName: str(bank.bankName, 80), accountNo: str(bank.accountNo, 40), accountName: str(bank.accountName, 80), instructions: str(bank.instructions, 500) },
   });
   const sm = b.smtp || {};
   st.smtp = { host: str(sm.host, 120), port: int(sm.port || 465, 1, 65535, 'Email server port'), user: str(sm.user, 120), pass: sm.pass ? String(sm.pass).slice(0, 200) : (st.smtp || {}).pass || '', fromName: str(sm.fromName, 80) || st.studioName, fromEmail: U.normEmail(sm.fromEmail) };

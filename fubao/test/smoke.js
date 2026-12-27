@@ -142,18 +142,13 @@ function nextOpenDate(minDays = 2) {
     my = await ok(call('GET', '/api/my', null, C)); assert.strictEqual(my.points, 1, 'points returned on cancel');
     step('points redeem at RM1 per point and are refunded on cancel');
 
-    // ---- mini game
-    const g = await ok(call('POST', '/api/game/play', { score: 9 }, C));
-    assert.strictEqual(g.earned, 0.01); assert.strictEqual(g.points, 1.01);
-    await fail(call('POST', '/api/game/play', {}, C), 409);
-    step('mini game: +0.01 point, once per day');
 
     // ---- owner manual sale, unlimited package
     const sale = (await ok(call('POST', '/api/admin/orders', { customerId: reg.user.id, lines: [{ type: 'package', id: unlimited.id, qty: 1 }], markPaid: true, method: 'cash' }, O))).order;
     assert.strictEqual(sale.status, 'paid');
     my = await ok(call('GET', '/api/my', null, C));
     const unl = my.entitlements.filter((e) => e.unlimited); assert(unl.length >= 5 && unl.every((e) => e.state === 'active' && e.remaining === null));
-    assert.strictEqual(my.points, 1.01 + 9, 'RM988 => 9 points'); assert(my.isMember);
+    assert.strictEqual(my.points, 1 + 9, 'RM988 => 9 points'); assert(my.isMember);
     step('owner manual sale; RM988 unlimited package; 9 points earned');
 
     // ---- availability controls

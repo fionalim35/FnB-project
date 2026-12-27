@@ -15,7 +15,7 @@
 | 8 | Customer sees catalogue, purchase history, used/left/validity | Done |
 | 9 | Name/contact/address for home visits; deposit % setting; receipt upload | Done (deposit off by default) |
 | 10 | Vouchers and points (RM100 = 1 pt = RM1) | Done |
-| 11 | Daily mini-game, +0.01 point, once a day | Done |
+| 11 | Daily mini-game, +0.01 point, once a day | Removed at owner's request |
 
 **v1.1 additions:** email alerts via free SMTP; forgot-password for all accounts; per-customer birthday/referral rewards set by owner.
 **Out of scope:** online payment gateway, SMS/WhatsApp alerts, multi-branch.
